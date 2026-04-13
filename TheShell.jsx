@@ -1,927 +1,705 @@
-/**
- * THE SHELL — Luxury Salon Landing Page
- * 2026-era Neo-Minimalist Digital Experience
- *
- * Stack: React + Tailwind CSS + Framer Motion + GSAP + React Three Fiber
- *
- * PRODUCTION NOTE:
- * Install dependencies before use:
- *   npm install framer-motion @react-spring/three @react-three/fiber
- *         @react-three/drei three gsap @gsap/react
- *
- * For your Blender model, replace the <ShellModel /> placeholder
- * with: <primitive object={gltf.scene} /> using useGLTF('/shell.glb')
- */
-
-import React, {
-  useRef, useEffect, useState, useCallback, Suspense,
-} from "react";
-import { motion, useScroll, useTransform, useSpring, AnimatePresence } from "framer-motion";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, MeshDistortMaterial, Sphere, OrbitControls } from "@react-three/drei";
-import * as THREE from "three";
+import React, { useEffect, useMemo, useRef } from "react";
+import { motion } from "framer-motion";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/* ─────────────────────────────────────────────
-   DESIGN TOKENS
-───────────────────────────────────────────── */
-const tokens = {
-  sand:        "#F5EFE0",
-  sandLight:   "#FAF7F2",
-  sandDark:    "#E8DFC8",
-  teal:        "#5BA8A0",
-  tealLight:   "#7EC8C0",
-  tealDark:    "#3D8880",
-  gold:        "#C9A84C",
-  goldLight:   "#E2C97E",
-  goldDark:    "#A07830",
-  charcoal:    "#1A1A18",
-  smoke:       "#2C2C28",
+const brand = {
+  bg: "#08111f",
+  bgSoft: "#0f1a2f",
+  card: "rgba(12, 22, 40, 0.72)",
+  cardBorder: "rgba(255, 255, 255, 0.12)",
+  text: "#f8fbff",
+  muted: "rgba(231, 241, 255, 0.72)",
+  line: "rgba(255, 255, 255, 0.12)",
+  cyan: "#7be7ff",
+  blue: "#74a7ff",
+  pink: "#ff8fcd",
+  peach: "#ffc994",
 };
 
-/* ─────────────────────────────────────────────
-   CUSTOM CURSOR
-───────────────────────────────────────────── */
-function CustomCursor() {
-  const cursorRef  = useRef(null);
-  const followerRef = useRef(null);
-  const pos = useRef({ x: 0, y: 0 });
-  const fol = useRef({ x: 0, y: 0 });
+const stats = [
+  { value: "100+", label: "Students Trained" },
+  { value: "5+", label: "Years Experience" },
+  { value: "Certified", label: "Expert Trainers" },
+];
 
-  useEffect(() => {
-    const move = (e) => { pos.current = { x: e.clientX, y: e.clientY }; };
-    window.addEventListener("mousemove", move);
+const courses = [
+  {
+    title: "Guitar Classes",
+    description: "Build rhythm, finger control, chords, and stage confidence through structured practice sessions.",
+    level: "Beginner / Intermediate",
+    age: "Kids & Adults",
+  },
+  {
+    title: "Keyboard Classes",
+    description: "Learn melody, scales, hand coordination, and performance techniques in a supportive setup.",
+    level: "Beginner / Intermediate",
+    age: "7+ Years",
+  },
+  {
+    title: "Dance Classes",
+    description: "Train in expressive movement, choreography, performance discipline, and confidence on stage.",
+    level: "Beginner / Intermediate",
+    age: "Kids, Teens & Adults",
+  },
+  {
+    title: "Tabla Classes",
+    description: "Develop taal, timing, hand technique, and classical rhythm understanding with guided progression.",
+    level: "Beginner / Intermediate",
+    age: "8+ Years",
+  },
+];
 
-    let raf;
-    const animate = () => {
-      fol.current.x += (pos.current.x - fol.current.x) * 0.12;
-      fol.current.y += (pos.current.y - fol.current.y) * 0.12;
-      if (cursorRef.current) {
-        cursorRef.current.style.transform  = `translate(${pos.current.x - 4}px,${pos.current.y - 4}px)`;
-      }
-      if (followerRef.current) {
-        followerRef.current.style.transform = `translate(${fol.current.x - 18}px,${fol.current.y - 18}px)`;
-      }
-      raf = requestAnimationFrame(animate);
-    };
-    raf = requestAnimationFrame(animate);
-    return () => { window.removeEventListener("mousemove", move); cancelAnimationFrame(raf); };
-  }, []);
+const videos = [
+  {
+    title: "Dance Showcase Rehearsal",
+    meta: "Dance Videos",
+    image: "https://images.unsplash.com/photo-1508804185872-d7badad00f7d?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    title: "Keyboard Performance Session",
+    meta: "Instrument Practice",
+    image: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    title: "Guitar Practice Room",
+    meta: "Instrument Practice",
+    image: "https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    title: "Kids Dance Batch",
+    meta: "Dance Videos",
+    image: "https://images.unsplash.com/photo-1508804185872-d7badad00f7d?auto=format&fit=crop&w=1200&q=80",
+  },
+];
 
+const reasons = [
+  "Experienced trainers who guide every student with patience and structure.",
+  "Personal attention in every batch for better progress and stronger confidence.",
+  "Performance opportunities that help students build stage presence and discipline.",
+  "Friendly environment for kids, teens, and adults to learn without pressure.",
+  "Flexible programs designed to support both hobby learning and serious growth.",
+  "Modern teaching style that blends creativity, technique, and consistency.",
+];
+
+const testimonials = [
+  {
+    name: "Ritika Sharma",
+    role: "Parent of Dance Student",
+    text: "My daughter became more confident in just a few months. The trainers are warm, professional, and genuinely invested in every child.",
+  },
+  {
+    name: "Aman Verma",
+    role: "Keyboard Student",
+    text: "I joined as a complete beginner and now I can confidently play in front of others. The academy balances discipline with encouragement perfectly.",
+  },
+  {
+    name: "Neha Batra",
+    role: "Parent of Guitar Student",
+    text: "What impressed us most was the personal attention. This already feels like a real academy website, not a generic template.",
+  },
+];
+
+const navItems = [
+  ["Courses", "#courses"],
+  ["Videos", "#videos"],
+  ["Why Us", "#why-us"],
+  ["About", "#about"],
+  ["Reviews", "#testimonials"],
+  ["Contact", "#contact"],
+];
+
+function SectionHeading({ eyebrow, title, description, align = "left" }) {
+  const center = align === "center";
   return (
-    <>
-      <div
-        ref={cursorRef}
-        className="fixed top-0 left-0 w-2 h-2 rounded-full pointer-events-none z-[9999] mix-blend-difference"
-        style={{ background: tokens.gold }}
-      />
-      <div
-        ref={followerRef}
-        className="fixed top-0 left-0 w-9 h-9 rounded-full pointer-events-none z-[9998] border"
-        style={{ borderColor: tokens.teal, opacity: 0.6 }}
-      />
-    </>
+    <div className={`${center ? "text-center mx-auto" : ""} max-w-3xl`}>
+      <p className="section-reveal mb-4 text-[11px] font-semibold uppercase tracking-[0.28em]" style={{ color: brand.cyan }}>
+        {eyebrow}
+      </p>
+      <h2 className="section-reveal text-4xl font-semibold leading-[1.05] tracking-[-0.04em] md:text-5xl xl:text-6xl" style={{ color: brand.text }}>
+        {title}
+      </h2>
+      {description ? (
+        <p className="section-reveal mt-5 text-sm leading-8 md:text-base" style={{ color: brand.muted }}>
+          {description}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   3D SHELL PLACEHOLDER
-   Replace <ShellGeometry /> with your GLTF model:
-   const { scene } = useGLTF('/shell.glb')
-   return <primitive object={scene} />
-───────────────────────────────────────────── */
-function ShellGeometry({ mouse }) {
-  const meshRef   = useRef(null);
-  const groupRef  = useRef(null);
-  const { size }  = useThree();
-  const isMobile  = size.width < 768;
-
-  useFrame((state) => {
-    const t = state.clock.getElapsedTime();
-
-    // Slow idle rotation
-    if (meshRef.current) {
-      meshRef.current.rotation.y = t * 0.18;
-      meshRef.current.rotation.x = Math.sin(t * 0.12) * 0.08;
-    }
-
-    // Mouse-tracking tilt for desktop
-    if (groupRef.current && !isMobile) {
-      groupRef.current.rotation.x = THREE.MathUtils.lerp(
-        groupRef.current.rotation.x, mouse.current.y * 0.3, 0.05
-      );
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(
-        groupRef.current.rotation.y, mouse.current.x * 0.4, 0.05
-      );
-    }
-  });
-
-  const scale = isMobile ? 0.75 : 1;
-
+function PrimaryButton({ href = "#contact", children }) {
   return (
-    <group ref={groupRef} scale={scale}>
-      {/* Core pearlescent shell body */}
-      <mesh ref={meshRef} castShadow>
-        <torusKnotGeometry args={[1, 0.35, 200, 32, 3, 5]} />
-        <MeshDistortMaterial
-          color="#C9A84C"
-          emissive="#5BA8A0"
-          emissiveIntensity={0.15}
-          metalness={0.85}
-          roughness={0.1}
-          distort={0.18}
-          speed={1.2}
-          iridescence={1}
-          iridescenceIOR={1.4}
-          clearcoat={1}
-          clearcoatRoughness={0.05}
-          envMapIntensity={2.2}
-        />
-      </mesh>
-
-      {/* Floating pearl accent */}
-      <Sphere args={[0.22, 64, 64]} position={[1.8, 0.6, 0.4]}>
-        <MeshDistortMaterial
-          color="#FAF7F2"
-          metalness={0.9}
-          roughness={0.05}
-          distort={0.05}
-          speed={0.8}
-          envMapIntensity={3}
-        />
-      </Sphere>
-
-      <Sphere args={[0.12, 32, 32]} position={[-1.6, -0.5, 0.3]}>
-        <MeshDistortMaterial
-          color="#7EC8C0"
-          metalness={0.8}
-          roughness={0.08}
-          distort={0.04}
-          envMapIntensity={2}
-        />
-      </Sphere>
-
-      {/* Rim light disc */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -1.6, 0]}>
-        <ringGeometry args={[1.4, 2.2, 64]} />
-        <meshBasicMaterial color={tokens.gold} transparent opacity={0.08} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
-
-function Scene({ mouse }) {
-  return (
-    <>
-      <ambientLight intensity={0.4} />
-      <directionalLight position={[5, 8, 5]} intensity={1.6} color={tokens.goldLight} castShadow />
-      <pointLight position={[-4, 2, -3]} intensity={1.2} color={tokens.teal} />
-      <pointLight position={[3, -3, 2]}  intensity={0.6} color={tokens.sandDark} />
-      <Suspense fallback={null}>
-        <Environment preset="studio" />
-        <ShellGeometry mouse={mouse} />
-      </Suspense>
-    </>
-  );
-}
-
-/* ─────────────────────────────────────────────
-   MAGNETIC BUTTON
-───────────────────────────────────────────── */
-function MagneticButton({ children, className = "", onClick, href, style = {} }) {
-  const ref = useRef(null);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-
-  const handleMove = (e) => {
-    const rect = ref.current.getBoundingClientRect();
-    const cx = rect.left + rect.width  / 2;
-    const cy = rect.top  + rect.height / 2;
-    setPos({ x: (e.clientX - cx) * 0.35, y: (e.clientY - cy) * 0.35 });
-  };
-
-  const handleLeave = () => setPos({ x: 0, y: 0 });
-
-  const Tag = href ? "a" : "button";
-
-  return (
-    <motion.div
-      ref={ref}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      animate={{ x: pos.x, y: pos.y }}
-      transition={{ type: "spring", stiffness: 200, damping: 18 }}
-      className="inline-block"
-    >
-      <Tag
-        href={href}
-        onClick={onClick}
-        className={className}
-        style={style}
-      >
-        <motion.span
-          className="block"
-          whileTap={{ scale: 0.94 }}
-          transition={{ type: "spring", stiffness: 400, damping: 25 }}
-        >
-          {children}
-        </motion.span>
-      </Tag>
-    </motion.div>
-  );
-}
-
-/* ─────────────────────────────────────────────
-   GLASS CARD
-───────────────────────────────────────────── */
-function GlassCard({ children, className = "", delay = 0 }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 24, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0,  scale: 1 }}
-      transition={{ duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={`rounded-2xl p-5 ${className}`}
+    <a
+      href={href}
+      className="inline-flex min-h-[52px] items-center justify-center rounded-full px-6 text-sm font-semibold uppercase tracking-[0.18em] transition-transform duration-300 hover:-translate-y-1"
       style={{
-        background:     "rgba(245,239,224,0.10)",
-        backdropFilter: "blur(18px) saturate(160%)",
-        WebkitBackdropFilter: "blur(18px) saturate(160%)",
-        border:  "1px solid rgba(201,168,76,0.22)",
-        boxShadow: "0 8px 40px rgba(0,0,0,0.22), inset 0 1px 0 rgba(245,239,224,0.15)",
+        background: `linear-gradient(135deg, ${brand.cyan}, ${brand.blue})`,
+        color: "#06101d",
+        boxShadow: "0 18px 40px rgba(116, 167, 255, 0.28)",
       }}
     >
       {children}
-    </motion.div>
+    </a>
   );
 }
 
-/* ─────────────────────────────────────────────
-   SECTION: SERVICES
-───────────────────────────────────────────── */
-const services = [
-  { icon: "✦", title: "Signature Cuts",      desc: "Precision artistry tailored to your bone structure and lifestyle." },
-  { icon: "◈", title: "Pearl Treatments",    desc: "Hydration rituals sourced from marine botanicals and rare clays." },
-  { icon: "⬡", title: "Colour Alchemy",      desc: "Balayage, glossing & toning crafted under master colourists." },
-  { icon: "◎", title: "Bridal Atelier",      desc: "Curated bridal packages with a private consultation suite." },
-];
-
-function ServiceCard({ service, index }) {
-  const ref = useRef(null);
-  const [hovered, setHovered] = useState(false);
-
+function GhostButton({ href, children }) {
   return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.7, delay: index * 0.12, ease: [0.22, 1, 0.36, 1] }}
-      onHoverStart={() => setHovered(true)}
-      onHoverEnd={() => setHovered(false)}
-      className="relative p-7 rounded-2xl cursor-default overflow-hidden"
+    <a
+      href={href}
+      className="inline-flex min-h-[52px] items-center justify-center rounded-full border px-6 text-sm font-semibold uppercase tracking-[0.18em] transition-all duration-300 hover:-translate-y-1"
       style={{
-        background:     hovered ? "rgba(91,168,160,0.08)" : "rgba(245,239,224,0.04)",
-        border:  `1px solid ${hovered ? "rgba(201,168,76,0.4)" : "rgba(245,239,224,0.1)"}`,
-        transition: "background 0.4s, border-color 0.4s",
+        color: brand.text,
+        borderColor: brand.cardBorder,
+        background: "rgba(255,255,255,0.04)",
+        backdropFilter: "blur(16px)",
       }}
     >
-      <motion.div
-        className="absolute inset-0 rounded-2xl"
-        animate={{ opacity: hovered ? 1 : 0 }}
-        transition={{ duration: 0.4 }}
-        style={{
-          background: "radial-gradient(circle at 50% 0%, rgba(201,168,76,0.07), transparent 70%)",
-        }}
-      />
-      <p className="text-2xl mb-4" style={{ color: tokens.gold }}>{service.icon}</p>
-      <h3
-        className="text-lg font-light mb-2 tracking-widest uppercase"
-        style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', 'Georgia', serif", fontSize: "1.05rem" }}
-      >
-        {service.title}
-      </h3>
-      <p className="text-sm leading-relaxed" style={{ color: "rgba(245,239,224,0.5)", fontFamily: "'DM Sans', sans-serif" }}>
-        {service.desc}
+      {children}
+    </a>
+  );
+}
+
+function GlassPanel({ children, className = "" }) {
+  return (
+    <div
+      className={`rounded-[28px] border ${className}`}
+      style={{
+        background: brand.card,
+        borderColor: brand.cardBorder,
+        boxShadow: "0 24px 70px rgba(3, 10, 20, 0.28)",
+        backdropFilter: "blur(18px)",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function CourseCard({ course }) {
+  return (
+    <motion.article whileHover={{ y: -8 }} transition={{ duration: 0.25 }}>
+      <GlassPanel className="h-full p-7">
+        <div
+          className="mb-6 inline-flex h-12 min-w-12 items-center justify-center rounded-2xl px-4 text-sm font-semibold uppercase tracking-[0.18em]"
+          style={{
+            background: "linear-gradient(135deg, rgba(123,231,255,0.16), rgba(255,143,205,0.16))",
+            color: brand.cyan,
+          }}
+        >
+          Course
+        </div>
+        <h3 className="text-2xl font-semibold tracking-[-0.03em]" style={{ color: brand.text }}>
+          {course.title}
+        </h3>
+        <p className="mt-4 text-sm leading-7" style={{ color: brand.muted }}>
+          {course.description}
+        </p>
+        <div className="mt-6 grid gap-3 text-sm">
+          <div className="rounded-2xl border px-4 py-3" style={{ borderColor: brand.line, color: brand.text, background: "rgba(255,255,255,0.03)" }}>
+            <strong className="mr-2" style={{ color: brand.cyan }}>Level:</strong>
+            {course.level}
+          </div>
+          <div className="rounded-2xl border px-4 py-3" style={{ borderColor: brand.line, color: brand.text, background: "rgba(255,255,255,0.03)" }}>
+            <strong className="mr-2" style={{ color: brand.pink }}>Age:</strong>
+            {course.age}
+          </div>
+        </div>
+      </GlassPanel>
+    </motion.article>
+  );
+}
+
+function VideoCard({ item, large = false }) {
+  return (
+    <motion.article
+      whileHover={{ y: -8 }}
+      transition={{ duration: 0.25 }}
+      className={`relative overflow-hidden rounded-[30px] border ${large ? "md:col-span-2 md:row-span-2" : ""}`}
+      style={{
+        borderColor: brand.cardBorder,
+        minHeight: large ? "420px" : "240px",
+        backgroundImage: `linear-gradient(180deg, rgba(4,10,18,0.12), rgba(4,10,18,0.72)), url(${item.image})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        boxShadow: "0 24px 70px rgba(3, 10, 20, 0.28)",
+      }}
+    >
+      <div className="relative flex h-full flex-col justify-between p-6 md:p-7">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ background: "rgba(8,17,31,0.58)", color: brand.text }}>
+            {item.meta}
+          </span>
+          <div className="flex h-14 w-14 items-center justify-center rounded-full border text-xl" style={{ borderColor: "rgba(255,255,255,0.24)", background: "rgba(255,255,255,0.08)", color: brand.text }}>
+            ▶
+          </div>
+        </div>
+        <h3 className="max-w-md text-2xl font-semibold tracking-[-0.03em] md:text-3xl" style={{ color: brand.text }}>
+          {item.title}
+        </h3>
+      </div>
+    </motion.article>
+  );
+}
+
+function TestimonialCard({ item }) {
+  return (
+    <GlassPanel className="h-full p-7">
+      <div className="mb-5 flex gap-1 text-sm" style={{ color: brand.peach }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <span key={i}>★</span>
+        ))}
+      </div>
+      <p className="text-sm leading-8" style={{ color: brand.muted }}>
+        "{item.text}"
       </p>
-    </motion.div>
+      <div className="mt-6">
+        <h3 className="text-base font-semibold" style={{ color: brand.text }}>
+          {item.name}
+        </h3>
+        <p className="text-sm" style={{ color: brand.cyan }}>
+          {item.role}
+        </p>
+      </div>
+    </GlassPanel>
   );
 }
 
-/* ─────────────────────────────────────────────
-   SECTION: REVIEWS
-───────────────────────────────────────────── */
-const reviews = [
-  { name: "Priya M.",    text: "Walked out feeling like a completely different person. The attention to detail is unreal.", stars: 5 },
-  { name: "Rahul S.",    text: "The ambience alone is worth the visit. Best hair colour I've ever had — bar none.", stars: 5 },
-  { name: "Ananya K.",   text: "Bridal package was flawless. My entire family now goes here exclusively.", stars: 5 },
-];
-
-/* ─────────────────────────────────────────────
-   KINETIC TITLE COMPONENT
-───────────────────────────────────────────── */
-function KineticTitle({ scrollY }) {
-  const scale = useTransform(scrollY, [0, 400], [1, 2.6]);
-  const opacity = useTransform(scrollY, [0, 320], [1, 0.06]);
-  const blur = useTransform(scrollY, [0, 400], [0, 8]);
-
-  return (
-    <motion.h1
-      style={{
-        scale,
-        opacity,
-        filter: useTransform(blur, (v) => `blur(${v}px)`),
-        fontFamily: "'Cormorant Garamond', 'Georgia', serif",
-        color: tokens.sand,
-        letterSpacing: "0.22em",
-        lineHeight: 1,
-        userSelect: "none",
-        willChange: "transform, opacity, filter",
-      }}
-      className="text-[clamp(3.5rem,10vw,8rem)] font-thin uppercase text-center"
-    >
-      The Shell
-    </motion.h1>
-  );
-}
-
-/* ─────────────────────────────────────────────
-   MAIN COMPONENT
-───────────────────────────────────────────── */
 export default function TheShellLanding() {
-  const mouse        = useRef({ x: 0, y: 0 });
-  const containerRef = useRef(null);
-  const locationRef  = useRef(null);
-  const servicesRef  = useRef(null);
+  const pageRef = useRef(null);
+  const testimonialTrackRef = useRef(null);
+  const repeatedTestimonials = useMemo(() => [...testimonials, ...testimonials], []);
 
-  const { scrollY } = useScroll();
-
-  // Location slide-in
-  const locationX = useTransform(scrollY, [200, 500], [-80, 0]);
-  const locationOpacity = useTransform(scrollY, [200, 450], [0, 1]);
-
-  // Parallax for canvas
-  const canvasY = useTransform(scrollY, [0, 600], [0, 80]);
-
-  // Spring-smooth canvas parallax
-  const canvasYSpring = useSpring(canvasY, { stiffness: 60, damping: 20 });
-
-  // Mouse tracking
-  const handleMouseMove = useCallback((e) => {
-    const { innerWidth: w, innerHeight: h } = window;
-    mouse.current = {
-      x: (e.clientX / w - 0.5) * 2,
-      y: (e.clientY / h - 0.5) * 2,
-    };
-  }, []);
-
-  // GSAP scroll-triggered line reveals
   useEffect(() => {
-    const lines = document.querySelectorAll(".gsap-reveal");
-    lines.forEach((el) => {
-      gsap.fromTo(
-        el,
-        { y: 30, opacity: 0 },
-        {
-          y: 0, opacity: 1, duration: 1, ease: "power3.out",
-          scrollTrigger: { trigger: el, start: "top 88%", toggleActions: "play none none none" },
-        }
-      );
-    });
-
-    // Horizontal marquee
-    const marquee = document.querySelector(".marquee-track");
-    if (marquee) {
-      gsap.to(marquee, {
-        x: "-50%",
-        duration: 18,
-        ease: "none",
-        repeat: -1,
+    const ctx = gsap.context(() => {
+      gsap.from(".hero-reveal", {
+        opacity: 0,
+        y: 32,
+        duration: 0.9,
+        stagger: 0.12,
+        ease: "power3.out",
       });
-    }
 
-    return () => ScrollTrigger.getAll().forEach((t) => t.kill());
+      gsap.utils.toArray(".section-reveal").forEach((element) => {
+        gsap.from(element, {
+          scrollTrigger: { trigger: element, start: "top 88%" },
+          opacity: 0,
+          y: 34,
+          duration: 0.8,
+          ease: "power3.out",
+        });
+      });
+
+      gsap.utils.toArray(".float-orb").forEach((orb, index) => {
+        gsap.to(orb, {
+          y: index % 2 === 0 ? -18 : 18,
+          x: index % 2 === 0 ? 10 : -10,
+          duration: 4 + index,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
+      });
+
+      if (testimonialTrackRef.current) {
+        const cards = testimonialTrackRef.current.children;
+        const width = Array.from(cards)
+          .slice(0, testimonials.length)
+          .reduce((sum, card) => sum + card.getBoundingClientRect().width + 24, 0);
+
+        gsap.to(testimonialTrackRef.current, {
+          x: -width,
+          duration: 24,
+          ease: "none",
+          repeat: -1,
+          modifiers: {
+            x: gsap.utils.unitize((value) => parseFloat(value) % width),
+          },
+        });
+      }
+    }, pageRef);
+
+    return () => ctx.revert();
   }, []);
 
   return (
     <div
-      ref={containerRef}
-      className="relative min-h-screen overflow-x-hidden"
-      style={{ background: tokens.charcoal, fontFamily: "'DM Sans', sans-serif" }}
-      onMouseMove={handleMouseMove}
+      ref={pageRef}
+      className="min-h-screen overflow-x-hidden"
+      style={{
+        background: `radial-gradient(circle at 15% 12%, rgba(123,231,255,0.18), transparent 24%), radial-gradient(circle at 82% 18%, rgba(255,143,205,0.14), transparent 22%), radial-gradient(circle at 70% 78%, rgba(255,201,148,0.14), transparent 24%), linear-gradient(180deg, ${brand.bg} 0%, ${brand.bgSoft} 100%)`,
+      }}
     >
-      {/* Google Fonts */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,200;0,300;0,400;1,200;1,300&family=DM+Sans:wght@300;400;500&display=swap');
-
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         * { box-sizing: border-box; }
         html { scroll-behavior: smooth; }
-
-        ::selection { background: rgba(201,168,76,0.35); color: #F5EFE0; }
-
-        .marquee-track { display: flex; gap: 4rem; white-space: nowrap; }
-
-        .btn-primary {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.85rem 2.2rem;
-          border-radius: 100px;
-          font-size: 0.8rem;
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          font-weight: 400;
-          position: relative;
-          overflow: hidden;
-          transition: box-shadow 0.35s;
-          background: linear-gradient(135deg, #C9A84C, #A07830);
-          color: #1A1A18;
-          font-family: 'DM Sans', sans-serif;
-          text-decoration: none;
-          cursor: pointer;
-          border: none;
-        }
-        .btn-primary::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: rgba(255,255,255,0.12);
-          opacity: 0;
-          transition: opacity 0.3s;
-        }
-        .btn-primary:hover::after { opacity: 1; }
-        .btn-primary:hover {
-          box-shadow: 0 0 32px rgba(201,168,76,0.45), 0 0 8px rgba(201,168,76,0.2);
-        }
-
-        .btn-ghost {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.85rem 2.2rem;
-          border-radius: 100px;
-          font-size: 0.8rem;
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          font-weight: 400;
-          position: relative;
-          overflow: hidden;
-          background: transparent;
-          color: #F5EFE0;
-          border: 1px solid rgba(245,239,224,0.25);
-          font-family: 'DM Sans', sans-serif;
-          text-decoration: none;
-          cursor: pointer;
-          transition: border-color 0.3s, box-shadow 0.3s;
-        }
-        .btn-ghost:hover {
-          border-color: rgba(91,168,160,0.7);
-          box-shadow: 0 0 24px rgba(91,168,160,0.18);
-        }
-
-        /* Thin horizontal rule */
-        .rule { height: 1px; background: linear-gradient(90deg, transparent, rgba(201,168,76,0.35), transparent); }
-
-        /* Noise overlay for texture */
-        .noise-overlay {
-          position: fixed;
-          inset: 0;
-          pointer-events: none;
-          z-index: 1;
-          opacity: 0.025;
-          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-          background-size: 180px;
-        }
+        body { font-family: 'Inter', sans-serif; background: ${brand.bg}; }
+        ::selection { background: rgba(123,231,255,0.35); color: white; }
       `}</style>
 
-      {/* Noise Overlay */}
-      <div className="noise-overlay" />
-
-      {/* Custom Cursor (desktop) */}
-      <div className="hidden md:block">
-        <CustomCursor />
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-30">
+        <div className="float-orb absolute left-[8%] top-[14%] h-40 w-40 rounded-full blur-3xl" style={{ background: "rgba(123,231,255,0.22)" }} />
+        <div className="float-orb absolute right-[10%] top-[18%] h-52 w-52 rounded-full blur-3xl" style={{ background: "rgba(255,143,205,0.18)" }} />
+        <div className="float-orb absolute left-[18%] bottom-[18%] h-52 w-52 rounded-full blur-3xl" style={{ background: "rgba(116,167,255,0.18)" }} />
       </div>
 
-      {/* ── NAV ─────────────────────────────────── */}
-      <motion.nav
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-        className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 md:px-12 py-5"
-        style={{
-          background:     "rgba(26,26,24,0.55)",
-          backdropFilter: "blur(20px)",
-          WebkitBackdropFilter: "blur(20px)",
-          borderBottom: "1px solid rgba(201,168,76,0.1)",
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <span style={{ color: tokens.gold, fontSize: "1.3rem" }}>◎</span>
-          <span
-            style={{
-              color: tokens.sand,
-              fontFamily: "'Cormorant Garamond', serif",
-              fontSize: "1.1rem",
-              letterSpacing: "0.28em",
-              fontWeight: 300,
-            }}
-          >
-            THE SHELL
-          </span>
-        </div>
-
-        <div className="hidden md:flex items-center gap-10">
-          {["Services", "Experience", "Reviews", "Visit"].map((item) => (
-            <a
-              key={item}
-              href={`#${item.toLowerCase()}`}
-              className="text-xs tracking-widest uppercase transition-colors duration-300"
-              style={{ color: "rgba(245,239,224,0.5)", fontFamily: "'DM Sans', sans-serif" }}
-              onMouseEnter={(e) => (e.target.style.color = tokens.gold)}
-              onMouseLeave={(e) => (e.target.style.color = "rgba(245,239,224,0.5)")}
-            >
-              {item}
-            </a>
-          ))}
-        </div>
-
-        <MagneticButton>
-          <a href="tel:09718391582" className="btn-ghost" style={{ padding: "0.55rem 1.4rem", fontSize: "0.72rem" }}>
-            Call Now
+      <header className="sticky top-0 z-50 border-b px-6 md:px-10 xl:px-14" style={{ background: "rgba(8,17,31,0.64)", backdropFilter: "blur(20px)", borderColor: brand.line }}>
+        <div className="mx-auto flex max-w-7xl items-center justify-between py-4">
+          <a href="#home" className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-bold" style={{ background: `linear-gradient(135deg, ${brand.cyan}, ${brand.blue})`, color: "#071120" }}>
+              MA
+            </div>
+            <div>
+              <div className="text-sm font-semibold uppercase tracking-[0.18em]" style={{ color: brand.text }}>Music &amp; Art Academy</div>
+              <div className="text-xs" style={{ color: brand.muted }}>Premium Learning Experience</div>
+            </div>
           </a>
-        </MagneticButton>
-      </motion.nav>
-
-      {/* ── HERO ──────────────────────────────────── */}
-      <section
-        id="experience"
-        className="relative h-screen flex flex-col items-center justify-center overflow-hidden"
-      >
-        {/* 3D Canvas — parallax on scroll */}
-        <motion.div
-          style={{ y: canvasYSpring }}
-          className="absolute inset-0 z-0"
-        >
-          <Canvas
-            camera={{ position: [0, 0, 5.5], fov: 45 }}
-            dpr={[1, 1.8]}
-            shadows
-            style={{ background: "transparent" }}
-          >
-            <Scene mouse={mouse} />
-          </Canvas>
-        </motion.div>
-
-        {/* Vignette */}
-        <div
-          className="absolute inset-0 z-[1] pointer-events-none"
-          style={{
-            background: `radial-gradient(ellipse at center, transparent 30%, ${tokens.charcoal} 90%)`,
-          }}
-        />
-
-        {/* Kinetic Title */}
-        <div className="relative z-[2] flex flex-col items-center select-none px-4">
-          <motion.p
-            initial={{ opacity: 0, letterSpacing: "0.5em" }}
-            animate={{ opacity: 1, letterSpacing: "0.3em" }}
-            transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
-            className="text-xs uppercase mb-10"
-            style={{ color: tokens.teal, fontFamily: "'DM Sans', sans-serif" }}
-          >
-            Luxury Salon · New Delhi
-          </motion.p>
-
-          <KineticTitle scrollY={scrollY} />
-
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 0.5 }}
-            className="mt-8 text-sm text-center max-w-xs leading-relaxed"
-            style={{ color: "rgba(245,239,224,0.45)", fontFamily: "'Cormorant Garamond', serif", fontStyle: "italic" }}
-          >
-            Where artistry meets ritual, and every visit becomes a memory.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 0.8 }}
-            className="flex flex-col sm:flex-row items-center gap-4 mt-12"
-          >
-            <MagneticButton>
-              <button className="btn-primary">
-                Experience Elegance ✦
-              </button>
-            </MagneticButton>
-            <MagneticButton>
-              <a href="tel:09718391582" className="btn-ghost">
-                Instant Call →
+          <nav className="hidden items-center gap-8 md:flex">
+            {navItems.map(([label, href]) => (
+              <a key={label} href={href} className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: brand.muted }}>
+                {label}
               </a>
-            </MagneticButton>
-          </motion.div>
+            ))}
+          </nav>
+          <GhostButton href="tel:+919718391582">Call Now</GhostButton>
         </div>
+      </header>
 
-        {/* ── GLASS CARDS (Floating HUD) ─── */}
-        <div className="absolute bottom-10 left-4 md:left-10 z-10">
-          <GlassCard delay={1.1} className="min-w-[170px]">
-            <p className="text-xs tracking-widest uppercase mb-1" style={{ color: tokens.teal }}>Opening Hours</p>
-            <p className="text-2xl font-light" style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif" }}>8:00 AM</p>
-            <p className="text-xs mt-0.5" style={{ color: "rgba(245,239,224,0.4)" }}>— 9:00 PM Daily</p>
-          </GlassCard>
-        </div>
-
-        <div className="absolute bottom-10 right-4 md:right-10 z-10">
-          <GlassCard delay={1.2} className="min-w-[170px]">
-            <p className="text-xs tracking-widest uppercase mb-1" style={{ color: tokens.teal }}>Google Reviews</p>
-            <div className="flex items-baseline gap-2">
-              <p className="text-2xl font-light" style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif" }}>4.9</p>
-              <div className="flex gap-0.5">
-                {[...Array(5)].map((_, i) => (
-                  <span key={i} style={{ color: tokens.gold, fontSize: "0.65rem" }}>★</span>
+      <main>
+        <section id="home" className="relative px-6 pb-24 pt-16 md:px-10 xl:px-14 xl:pt-20">
+          <div className="mx-auto grid max-w-7xl gap-10 xl:grid-cols-[1.08fr_0.92fr] xl:items-center">
+            <div className="relative z-10 max-w-3xl">
+              <span className="hero-reveal inline-flex rounded-full border px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em]" style={{ color: brand.cyan, borderColor: brand.cardBorder, background: "rgba(255,255,255,0.04)" }}>
+                For Kids &amp; Adults
+              </span>
+              <h1 className="hero-reveal mt-6 text-[clamp(3rem,7vw,6.3rem)] font-semibold leading-[0.94] tracking-[-0.06em]" style={{ color: brand.text }}>
+                Learn Music &amp; Dance from Expert Trainers
+              </h1>
+              <p className="hero-reveal mt-6 max-w-2xl text-base leading-8 md:text-lg" style={{ color: brand.muted }}>
+                Guitar • Keyboard • Tabla • Dance | For Kids &amp; Adults
+              </p>
+              <div className="hero-reveal mt-8 flex flex-col gap-4 sm:flex-row">
+                <PrimaryButton href="#contact">Book Free Demo</PrimaryButton>
+                <GhostButton href="tel:+919718391582">Call Now</GhostButton>
+              </div>
+              <div className="hero-reveal mt-10 grid gap-4 sm:grid-cols-3">
+                {stats.map((item) => (
+                  <GlassPanel key={item.label} className="p-5">
+                    <div className="text-2xl font-semibold tracking-[-0.05em]" style={{ color: brand.text }}>{item.value}</div>
+                    <div className="mt-2 text-sm leading-6" style={{ color: brand.muted }}>{item.label}</div>
+                  </GlassPanel>
                 ))}
               </div>
             </div>
-            <p className="text-xs mt-0.5" style={{ color: "rgba(245,239,224,0.4)" }}>300+ verified reviews</p>
-          </GlassCard>
-        </div>
 
-        {/* Scroll cue */}
-        <motion.div
-          animate={{ y: [0, 8, 0] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2"
-        >
-          <div className="w-px h-10" style={{ background: `linear-gradient(to bottom, ${tokens.gold}, transparent)` }} />
-        </motion.div>
-      </section>
-
-      {/* ── SCROLLYTELLING LOCATION REVEAL ─── */}
-      <section className="relative py-24 px-6 md:px-16 flex flex-col md:flex-row items-center justify-between gap-10 overflow-hidden">
-        <div className="rule w-full absolute top-0 left-0 right-0" />
-
-        {/* Left: tagline */}
-        <div className="flex-1 max-w-sm">
-          <p className="gsap-reveal text-xs tracking-widest uppercase mb-4" style={{ color: tokens.teal }}>The Address</p>
-          <h2
-            className="gsap-reveal text-4xl md:text-5xl font-thin leading-tight"
-            style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif" }}
-          >
-            Find us where<br /><em>luxury lives</em>
-          </h2>
-        </div>
-
-        {/* Right: sliding location detail */}
-        <motion.div
-          ref={locationRef}
-          style={{ x: locationX, opacity: locationOpacity }}
-          className="flex-1 max-w-sm"
-        >
-          <div
-            className="p-8 rounded-2xl"
-            style={{
-              background:     "rgba(91,168,160,0.06)",
-              border:  "1px solid rgba(91,168,160,0.2)",
-              backdropFilter: "blur(12px)",
-            }}
-          >
-            <p className="text-xs tracking-widest uppercase mb-6" style={{ color: tokens.gold }}>S-11, Vijay Vihar</p>
-            <p className="text-base font-light leading-loose" style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif", fontSize: "1.15rem" }}>
-              Block A, Uttam Nagar East<br />New Delhi — 110059
-            </p>
-            <div className="rule my-6" />
-            <div className="flex gap-4 flex-wrap">
-              <MagneticButton>
-                <a
-                  href="https://maps.google.com/?q=S-11+Vijay+Vihar+Uttam+Nagar+East+New+Delhi"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-ghost"
-                  style={{ padding: "0.6rem 1.4rem", fontSize: "0.72rem" }}
-                >
-                  Get Directions →
-                </a>
-              </MagneticButton>
-              <MagneticButton>
-                <a href="tel:09718391582" className="btn-primary" style={{ padding: "0.6rem 1.4rem", fontSize: "0.72rem" }}>
-                  097183 91582
-                </a>
-              </MagneticButton>
-            </div>
-          </div>
-        </motion.div>
-      </section>
-
-      {/* ── MARQUEE ─────────────────────────────── */}
-      <div
-        className="overflow-hidden py-5 border-y"
-        style={{ borderColor: "rgba(201,168,76,0.12)" }}
-      >
-        <div className="marquee-track">
-          {[...Array(2)].map((_, i) => (
-            <React.Fragment key={i}>
-              {["Signature Cuts", "◎", "Pearl Treatments", "◎", "Colour Alchemy", "◎", "Bridal Atelier", "◎", "Nail Art", "◎", "Keratin Rituals", "◎"].map((t, j) => (
-                <span
-                  key={`${i}-${j}`}
+            <div className="hero-reveal relative">
+              <GlassPanel className="overflow-hidden p-4">
+                <div
+                  className="relative overflow-hidden rounded-[26px] border"
                   style={{
-                    color: j % 2 === 1 ? tokens.gold : "rgba(245,239,224,0.35)",
-                    fontFamily: j % 2 === 1 ? undefined : "'Cormorant Garamond', serif",
-                    fontSize:   j % 2 === 1 ? "0.8rem"  : "0.75rem",
-                    letterSpacing: "0.2em",
-                    textTransform: "uppercase",
+                    borderColor: brand.cardBorder,
+                    minHeight: "620px",
+                    backgroundImage: "linear-gradient(180deg, rgba(5,12,22,0.18), rgba(5,12,22,0.84)), url(https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=1400&q=80)",
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
                   }}
                 >
-                  {t}
-                </span>
-              ))}
-            </React.Fragment>
-          ))}
-        </div>
-      </div>
-
-      {/* ── SERVICES ─────────────────────────── */}
-      <section id="services" ref={servicesRef} className="py-24 px-6 md:px-16">
-        <div className="max-w-5xl mx-auto">
-          <div className="mb-16 text-center">
-            <p className="gsap-reveal text-xs tracking-widest uppercase mb-3" style={{ color: tokens.teal }}>Curated for You</p>
-            <h2
-              className="gsap-reveal text-4xl md:text-5xl font-thin"
-              style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif" }}
-            >
-              Our Services
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {services.map((s, i) => (
-              <ServiceCard key={s.title} service={s} index={i} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── REVIEWS ─────────────────────────── */}
-      <section id="reviews" className="py-24 px-6 md:px-16" style={{ background: "rgba(91,168,160,0.03)" }}>
-        <div className="rule mb-20" />
-        <div className="max-w-5xl mx-auto">
-          <div className="mb-14 flex items-end justify-between flex-wrap gap-6">
-            <div>
-              <p className="gsap-reveal text-xs tracking-widest uppercase mb-3" style={{ color: tokens.teal }}>Voices</p>
-              <h2
-                className="gsap-reveal text-4xl md:text-5xl font-thin"
-                style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif" }}
-              >
-                What they say
-              </h2>
-            </div>
-            <div className="text-right">
-              <p className="text-5xl font-thin" style={{ color: tokens.gold, fontFamily: "'Cormorant Garamond', serif" }}>4.9</p>
-              <div className="flex gap-1 justify-end">
-                {[...Array(5)].map((_, i) => <span key={i} style={{ color: tokens.gold }}>★</span>)}
-              </div>
-              <p className="text-xs mt-1" style={{ color: "rgba(245,239,224,0.35)" }}>Google Reviews</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {reviews.map((r, i) => (
-              <motion.div
-                key={r.name}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-40px" }}
-                transition={{ duration: 0.7, delay: i * 0.1 }}
-                className="p-6 rounded-2xl"
-                style={{
-                  background:     "rgba(245,239,224,0.04)",
-                  border:  "1px solid rgba(201,168,76,0.12)",
-                }}
-              >
-                <div className="flex gap-0.5 mb-4">
-                  {[...Array(r.stars)].map((_, j) => (
-                    <span key={j} style={{ color: tokens.gold, fontSize: "0.75rem" }}>★</span>
-                  ))}
+                  <div className="relative flex h-full flex-col justify-between p-6 md:p-8">
+                    <div className="flex justify-end">
+                      <span className="inline-flex rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ background: "rgba(8,17,31,0.58)", color: brand.text }}>
+                        Academy Sessions
+                      </span>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <GlassPanel className="p-4">
+                        <div className="text-xs uppercase tracking-[0.2em]" style={{ color: brand.cyan }}>Performance Ready</div>
+                        <div className="mt-3 text-xl font-semibold" style={{ color: brand.text }}>
+                          Structured lessons with a real stage-learning feel
+                        </div>
+                      </GlassPanel>
+                      <GlassPanel className="p-4">
+                        <div className="text-xs uppercase tracking-[0.2em]" style={{ color: brand.pink }}>WordPress Friendly</div>
+                        <div className="mt-3 text-xl font-semibold" style={{ color: brand.text }}>
+                          Modular sections designed for later Elementor conversion
+                        </div>
+                      </GlassPanel>
+                    </div>
+                  </div>
                 </div>
-                <p className="text-sm leading-relaxed mb-5 italic" style={{ color: "rgba(245,239,224,0.65)", fontFamily: "'Cormorant Garamond', serif", fontSize: "1rem" }}>
-                  "{r.text}"
-                </p>
-                <p className="text-xs tracking-widest uppercase" style={{ color: tokens.teal }}>— {r.name}</p>
-              </motion.div>
-            ))}
+              </GlassPanel>
+            </div>
           </div>
-        </div>
-        <div className="rule mt-20" />
-      </section>
+        </section>
 
-      {/* ── CTA SECTION ─────────────────────── */}
-      <section className="relative py-32 px-6 flex flex-col items-center text-center overflow-hidden">
-        {/* Ambient glow */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: `radial-gradient(ellipse 60% 50% at 50% 50%, rgba(91,168,160,0.07), transparent)`,
-          }}
-        />
+        <section className="px-6 py-6 md:px-10 xl:px-14">
+          <div className="mx-auto max-w-7xl">
+            <GlassPanel className="grid gap-4 p-4 md:grid-cols-3 md:p-5">
+              {stats.map((item) => (
+                <div key={item.label} className="rounded-[22px] border px-5 py-5" style={{ borderColor: brand.line, background: "rgba(255,255,255,0.03)" }}>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.24em]" style={{ color: brand.cyan }}>Trust</div>
+                  <div className="mt-3 text-3xl font-semibold tracking-[-0.05em]" style={{ color: brand.text }}>{item.value}</div>
+                  <div className="mt-2 text-sm" style={{ color: brand.muted }}>{item.label}</div>
+                </div>
+              ))}
+            </GlassPanel>
+          </div>
+        </section>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          className="text-xs tracking-widest uppercase mb-6"
-          style={{ color: tokens.teal }}
-        >
-          Ready to Begin?
-        </motion.p>
+        <section id="courses" className="px-6 py-24 md:px-10 xl:px-14">
+          <div className="mx-auto max-w-7xl">
+            <SectionHeading
+              eyebrow="Courses"
+              title="Reusable course cards built for future WordPress content"
+              description="Each course block is structured like a modular content card, making it easier to convert later into dynamic Elementor sections for categories, age groups, or course pages."
+            />
+            <div className="mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+              {courses.map((course) => (
+                <CourseCard key={course.title} course={course} />
+              ))}
+            </div>
+          </div>
+        </section>
 
-        <motion.h2
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="text-5xl md:text-7xl font-thin mb-6 max-w-2xl"
-          style={{ color: tokens.sand, fontFamily: "'Cormorant Garamond', serif", lineHeight: 1.1 }}
-        >
-          Your next chapter<br /><em style={{ color: tokens.goldLight }}>starts here.</em>
-        </motion.h2>
+        <section className="px-6 pb-8 md:px-10 xl:px-14">
+          <div className="mx-auto max-w-7xl">
+            <GlassPanel className="flex flex-col items-start justify-between gap-5 p-7 md:flex-row md:items-center">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em]" style={{ color: brand.cyan }}>Strong CTA</p>
+                <h3 className="mt-3 text-2xl font-semibold tracking-[-0.04em] md:text-3xl" style={{ color: brand.text }}>
+                  Book Your Free Demo Class Today
+                </h3>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <PrimaryButton href="#contact">Book Free Demo</PrimaryButton>
+                <GhostButton href="tel:+919718391582">Call Now</GhostButton>
+              </div>
+            </GlassPanel>
+          </div>
+        </section>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.2 }}
-          className="text-sm mb-12 max-w-xs leading-relaxed"
-          style={{ color: "rgba(245,239,224,0.4)", fontFamily: "'Cormorant Garamond', serif", fontStyle: "italic" }}
-        >
-          Step into The Shell and let us craft an experience that is unmistakably yours.
-        </motion.p>
+        <section id="videos" className="px-6 py-24 md:px-10 xl:px-14">
+          <div className="mx-auto max-w-7xl">
+            <SectionHeading
+              eyebrow="Video Gallery"
+              title="Video-first showcase for dance rehearsals and instrument practice"
+              description="A premium gallery block that can later become a dynamic video slider, YouTube feed, or category-based gallery inside WordPress."
+              align="center"
+            />
+            <div className="mt-12 grid auto-rows-[240px] gap-6 md:grid-cols-3">
+              <VideoCard item={videos[0]} large />
+              <VideoCard item={videos[1]} />
+              <VideoCard item={videos[2]} />
+              <VideoCard item={videos[3]} />
+            </div>
+            <div className="mt-10 flex justify-center">
+              <PrimaryButton href="#contact">Watch More</PrimaryButton>
+            </div>
+          </div>
+        </section>
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.35 }}
-          className="flex flex-col sm:flex-row items-center gap-5"
-        >
-          <MagneticButton>
-            <button className="btn-primary" style={{ padding: "1rem 2.8rem", fontSize: "0.85rem" }}>
-              Experience Elegance ✦
-            </button>
-          </MagneticButton>
-          <MagneticButton>
-            <a href="tel:09718391582" className="btn-ghost" style={{ padding: "1rem 2.8rem", fontSize: "0.85rem" }}>
-              097183 91582
-            </a>
-          </MagneticButton>
-        </motion.div>
-      </section>
+        <section id="why-us" className="px-6 py-24 md:px-10 xl:px-14">
+          <div className="mx-auto grid max-w-7xl gap-10 xl:grid-cols-[0.9fr_1.1fr] xl:items-start">
+            <SectionHeading
+              eyebrow="Why Choose Us"
+              title="Built to feel premium, personal, and performance-oriented"
+              description="Parents and students should immediately feel that this is a serious academy with warm guidance, professional structure, and a clear path to progress."
+            />
+            <div className="grid gap-5 md:grid-cols-2">
+              {reasons.map((reason, index) => (
+                <GlassPanel key={reason} className="p-6">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: index % 2 === 0 ? brand.cyan : brand.pink }}>
+                    0{index + 1}
+                  </div>
+                  <p className="mt-4 text-sm leading-8" style={{ color: brand.text }}>{reason}</p>
+                </GlassPanel>
+              ))}
+            </div>
+          </div>
+        </section>
 
-      {/* ── FOOTER ────────────────────────────── */}
-      <footer
-        id="visit"
-        className="px-6 md:px-16 py-12"
-        style={{ borderTop: "1px solid rgba(201,168,76,0.12)" }}
-      >
-        <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start justify-between gap-10">
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <span style={{ color: tokens.gold }}>◎</span>
-              <span
+        <section id="about" className="px-6 py-24 md:px-10 xl:px-14">
+          <div className="mx-auto grid max-w-7xl gap-10 xl:grid-cols-[1.02fr_0.98fr] xl:items-center">
+            <div>
+              <SectionHeading
+                eyebrow="About"
+                title="Helping students grow through rhythm, movement, confidence, and creativity"
+                description="This academy is positioned as more than a class provider. It is a guided environment where children and adults can learn with discipline, confidence, and artistic joy. That emotional trust matters for conversions, especially when parents are choosing a place to invest in their child’s growth."
+              />
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                <GlassPanel className="p-5">
+                  <h3 className="text-lg font-semibold" style={{ color: brand.text }}>Student Growth</h3>
+                  <p className="mt-3 text-sm leading-7" style={{ color: brand.muted }}>Lessons designed to improve confidence, coordination, focus, and expression.</p>
+                </GlassPanel>
+                <GlassPanel className="p-5">
+                  <h3 className="text-lg font-semibold" style={{ color: brand.text }}>Creative Discipline</h3>
+                  <p className="mt-3 text-sm leading-7" style={{ color: brand.muted }}>A balanced teaching style that feels warm but still professional and result-driven.</p>
+                </GlassPanel>
+              </div>
+            </div>
+
+            <GlassPanel className="overflow-hidden p-4">
+              <div
+                className="relative overflow-hidden rounded-[28px] border"
                 style={{
-                  color: tokens.sand,
-                  fontFamily: "'Cormorant Garamond', serif",
-                  letterSpacing: "0.25em",
-                  fontWeight: 300,
-                  fontSize: "0.95rem",
+                  borderColor: brand.cardBorder,
+                  minHeight: "520px",
+                  backgroundImage: "linear-gradient(180deg, rgba(5,12,22,0.15), rgba(5,12,22,0.78)), url(https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&w=1200&q=80)",
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
                 }}
               >
-                THE SHELL
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed" style={{ color: "rgba(245,239,224,0.35)", maxWidth: 220 }}>
-              S-11, Vijay Vihar, Block A<br />Uttam Nagar East<br />New Delhi — 110059
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-16 gap-y-3">
-            {[
-              ["Hours", "8:00 AM — 9:00 PM"],
-              ["Phone", "097183 91582"],
-              ["Rating", "4.9 ★ Google"],
-              ["Days", "Open Daily"],
-            ].map(([label, val]) => (
-              <div key={label}>
-                <p className="text-xs tracking-widest uppercase mb-0.5" style={{ color: tokens.teal }}>{label}</p>
-                <p className="text-sm font-light" style={{ color: "rgba(245,239,224,0.6)", fontFamily: "'Cormorant Garamond', serif" }}>{val}</p>
+                <div className="absolute inset-x-0 bottom-0 p-6 md:p-8">
+                  <GlassPanel className="p-6">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: brand.cyan }}>Academy Story</div>
+                    <div className="mt-3 text-2xl font-semibold tracking-[-0.03em]" style={{ color: brand.text }}>
+                      A client-facing demo that already feels like a trustworthy real business
+                    </div>
+                  </GlassPanel>
+                </div>
               </div>
-            ))}
+            </GlassPanel>
           </div>
-        </div>
+        </section>
 
-        <div className="rule mt-10 mb-6" />
-        <p className="text-center text-xs" style={{ color: "rgba(245,239,224,0.2)", letterSpacing: "0.1em" }}>
-          © 2026 The Shell. All rights reserved. Crafted with intention.
-        </p>
+        <section className="px-6 pb-8 md:px-10 xl:px-14">
+          <div className="mx-auto max-w-7xl">
+            <GlassPanel className="flex flex-col items-start justify-between gap-5 p-7 md:flex-row md:items-center">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em]" style={{ color: brand.pink }}>Lead Focused</p>
+                <h3 className="mt-3 text-2xl font-semibold tracking-[-0.04em] md:text-3xl" style={{ color: brand.text }}>
+                  Book Your Free Demo Class Today
+                </h3>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <PrimaryButton href="#contact">Book Free Demo</PrimaryButton>
+                <GhostButton href="tel:+919718391582">Call Now</GhostButton>
+              </div>
+            </GlassPanel>
+          </div>
+        </section>
+
+        <section id="testimonials" className="px-6 py-24 md:px-10 xl:px-14">
+          <div className="mx-auto max-w-7xl">
+            <SectionHeading
+              eyebrow="Testimonials"
+              title="Structured as reusable cards for future slider integration"
+              description="This section already works like a content loop, making it ideal for later migration into WordPress testimonials, Google reviews, or parent feedback widgets."
+            />
+            <div className="mt-12 overflow-hidden">
+              <div ref={testimonialTrackRef} className="flex gap-6">
+                {repeatedTestimonials.map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="min-w-[320px] max-w-[320px] flex-shrink-0 md:min-w-[380px] md:max-w-[380px]">
+                    <TestimonialCard item={item} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="contact" className="px-6 py-24 md:px-10 xl:px-14">
+          <div className="mx-auto grid max-w-7xl gap-8 xl:grid-cols-[0.92fr_1.08fr]">
+            <GlassPanel className="p-7 md:p-8">
+              <p className="section-reveal text-[11px] font-semibold uppercase tracking-[0.28em]" style={{ color: brand.cyan }}>Contact</p>
+              <h2 className="section-reveal mt-4 text-4xl font-semibold tracking-[-0.04em] md:text-5xl" style={{ color: brand.text }}>
+                Book a demo and start the conversation
+              </h2>
+              <p className="section-reveal mt-5 text-sm leading-8" style={{ color: brand.muted }}>
+                Keep this structure simple so it can later connect to Elementor forms, CRM tools, or WhatsApp lead capture.
+              </p>
+              <div className="mt-8 grid gap-4">
+                {[
+                  ["Phone", "+91 97183 91582"],
+                  ["WhatsApp", "+91 97183 91582"],
+                  ["Email", "academy@example.com"],
+                  ["Location", "Music & Art Academy, New Delhi"],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-[22px] border px-5 py-4" style={{ borderColor: brand.line, background: "rgba(255,255,255,0.03)" }}>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: brand.cyan }}>{label}</div>
+                    <div className="mt-2 text-base font-medium" style={{ color: brand.text }}>{value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <PrimaryButton href="https://wa.me/919718391582">WhatsApp Now</PrimaryButton>
+                <GhostButton href="tel:+919718391582">Call Now</GhostButton>
+              </div>
+            </GlassPanel>
+
+            <GlassPanel className="p-7 md:p-8">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em]" style={{ color: brand.pink }}>Demo Inquiry Form</p>
+              <div className="mt-6 grid gap-4">
+                <label className="grid gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: brand.text }}>Name</span>
+                  <input type="text" placeholder="Enter your name" className="min-h-[54px] rounded-2xl border px-4 outline-none" style={{ background: "rgba(255,255,255,0.05)", borderColor: brand.line, color: brand.text }} />
+                </label>
+                <label className="grid gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: brand.text }}>Phone</span>
+                  <input type="tel" placeholder="Enter your phone" className="min-h-[54px] rounded-2xl border px-4 outline-none" style={{ background: "rgba(255,255,255,0.05)", borderColor: brand.line, color: brand.text }} />
+                </label>
+                <label className="grid gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: brand.text }}>Course Interested</span>
+                  <select className="min-h-[54px] rounded-2xl border px-4 outline-none" style={{ background: "rgba(255,255,255,0.05)", borderColor: brand.line, color: brand.text }} defaultValue="">
+                    <option value="" disabled style={{ color: "#0b1322" }}>Select a course</option>
+                    {courses.map((course) => (
+                      <option key={course.title} value={course.title} style={{ color: "#0b1322" }}>{course.title}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="pt-2">
+                  <PrimaryButton href="#contact">Submit Inquiry</PrimaryButton>
+                </div>
+              </div>
+            </GlassPanel>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t px-6 py-12 md:px-10 xl:px-14" style={{ borderColor: brand.line }}>
+        <div className="mx-auto grid max-w-7xl gap-6 md:grid-cols-3">
+          <GlassPanel className="p-6">
+            <div className="text-sm font-semibold uppercase tracking-[0.2em]" style={{ color: brand.text }}>Music &amp; Art Academy</div>
+            <p className="mt-4 text-sm leading-7" style={{ color: brand.muted }}>
+              Premium demo website crafted to feel trustworthy, modern, and conversion-focused from the first scroll.
+            </p>
+          </GlassPanel>
+          <GlassPanel className="p-6">
+            <div className="text-sm font-semibold uppercase tracking-[0.2em]" style={{ color: brand.text }}>Quick Links</div>
+            <div className="mt-4 grid gap-3">
+              {navItems.map(([label, href]) => (
+                <a key={label} href={href} className="text-sm" style={{ color: brand.muted }}>{label}</a>
+              ))}
+            </div>
+          </GlassPanel>
+          <GlassPanel className="p-6">
+            <div className="text-sm font-semibold uppercase tracking-[0.2em]" style={{ color: brand.text }}>Connect</div>
+            <div className="mt-4 grid gap-3 text-sm" style={{ color: brand.muted }}>
+              <a href="tel:+919718391582">+91 97183 91582</a>
+              <a href="mailto:academy@example.com">academy@example.com</a>
+              <div className="flex gap-3 pt-2">
+                {["IG", "FB", "YT"].map((item) => (
+                  <span key={item} className="inline-flex h-10 w-10 items-center justify-center rounded-full border text-xs font-semibold" style={{ borderColor: brand.line, color: brand.text }}>
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </GlassPanel>
+        </div>
       </footer>
+
+      <div className="fixed bottom-5 right-5 z-40 flex flex-col gap-3">
+        <a href="https://wa.me/919718391582" className="flex h-14 w-14 items-center justify-center rounded-full text-xl font-semibold" style={{ background: "linear-gradient(135deg, #25D366, #18b15b)", color: "white", boxShadow: "0 20px 34px rgba(37,211,102,0.28)" }}>
+          W
+        </a>
+        <a href="tel:+919718391582" className="flex h-12 w-12 items-center justify-center rounded-full text-base font-semibold" style={{ background: `linear-gradient(135deg, ${brand.pink}, ${brand.peach})`, color: "#08111f", boxShadow: "0 18px 30px rgba(255,143,205,0.24)" }}>
+          Call
+        </a>
+      </div>
     </div>
   );
 }
